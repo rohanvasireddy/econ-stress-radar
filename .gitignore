@@ -4,3 +4,6 @@
 __pycache__/
 node_modules/
 .tools/
+
+# Optional export generated from the demo panel
+data/stress_data.json

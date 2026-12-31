@@ -43,6 +43,14 @@
       release_date: "quarterly",
       prototype_status: "optional housing pillar proxy",
     },
+    {
+      id: "BEA_CA_INCOME",
+      name: "BEA regional income",
+      series: "County income and earnings context",
+      source_url: "https://www.bea.gov/data/income-saving/personal-income-county-metro-and-other-areas",
+      release_date: "annual",
+      prototype_status: "planned income benchmark",
+    },
   ];
 
   const AREAS = [
@@ -70,7 +78,18 @@
 
   const MONTHS = monthRange(2022, 1, 52);
   const raw = Object.fromEntries(AREAS.map((item) => [item.area_id, makeSeries(item)]));
-  const areas = scoreAreas(raw);
+  const timeseries = Object.fromEntries(AREAS.map(item => [item.area_id, []]));
+  // Score each month using only that month's cross-section and trailing history.
+  let areas;
+  for (let index = 0; index < MONTHS.length; index++) {
+    areas = scoreAreas(raw, index);
+    for (const area of areas) {
+      const {month, unemployment_rate, payroll_growth_yoy} = area.latest;
+      timeseries[area.area_id].push({
+        month, stress_score: area.stress_score, unemployment_rate, payroll_growth_yoy,
+      });
+    }
+  }
 
   window.STRESS_DATA = {
     meta: {
@@ -78,11 +97,11 @@
       generated_at: "2026-05-10",
       latest_month: MONTHS[MONTHS.length - 1],
       mode: "deterministic demo data",
-      scoring_version: "stress-score-v0.1",
+      scoring_version: "stress-score-v0.2",
       sources: SOURCES,
     },
     areas,
-    timeseries: buildTimeseries(raw, areas),
+    timeseries,
     backtest: buildBacktest(),
   };
 
@@ -136,8 +155,8 @@
     });
   }
 
-  function scoreAreas(rawSeries) {
-    const latestRows = Object.fromEntries(AREAS.map((item) => [item.area_id, rawSeries[item.area_id][rawSeries[item.area_id].length - 1]]));
+  function scoreAreas(rawSeries, monthIndex) {
+    const latestRows = Object.fromEntries(AREAS.map((item) => [item.area_id, rawSeries[item.area_id][monthIndex]]));
     const unempValues = Object.values(latestRows).map((row) => row.unemployment_rate);
     const claimsValues = Object.values(latestRows).map((row) => row.claims_index);
     const payrollValues = Object.values(latestRows).map((row) => row.payroll_growth_yoy);
@@ -149,7 +168,7 @@
 
     const ranked = AREAS.map((item) => {
       const latest = latestRows[item.area_id];
-      const six = rawSeries[item.area_id].slice(-6);
+      const six = rawSeries[item.area_id].slice(Math.max(0, monthIndex - 5), monthIndex + 1);
       const unempTrend = slope(six.map((row) => row.unemployment_rate)) * 6;
       const hhi = weightedHhi(item.industry);
 
@@ -171,9 +190,9 @@
         housing: round(housing, 1),
         concentration: round(concentration, 1),
       };
-      const score = pillars.labor * 0.30 + pillars.income * 0.18 + pillars.business * 0.18 + pillars.housing * 0.19 + pillars.concentration * 0.15;
+      const score = round(pillars.labor * 0.30 + pillars.income * 0.18 + pillars.business * 0.18 + pillars.housing * 0.19 + pillars.concentration * 0.15, 1);
       const uncertainty = clamp(8 + 400000 / Math.max(item.population, 200000) + Math.abs(unempTrend) * 2.3, 5, 24);
-      const previousScore = scoreForPeriod(rawSeries[item.area_id][rawSeries[item.area_id].length - 4], item, hhi, hhiValues);
+      const previousScore = timeseries[item.area_id][monthIndex - 3]?.stress_score ?? score;
       const topIndustry = Object.entries(item.industry).sort((a, b) => b[1] - a[1])[0];
       const drivers = buildDrivers(pillars, latest, unempTrend, topIndustry);
       const risk_band = score >= 70 ? "high" : score >= 55 ? "watch" : "stable";
@@ -188,7 +207,7 @@
         peer_group: item.peer_group,
         x: item.x,
         y: item.y,
-        stress_score: round(score, 1),
+        stress_score: score,
         score_low: round(Math.max(0, score - uncertainty), 1),
         score_high: round(Math.min(100, score + uncertainty), 1),
         change_3m: round(score - previousScore, 1),
@@ -199,7 +218,7 @@
         industry: item.industry,
         top_driver: drivers[0],
         drivers,
-        headline: makeHeadline(item.name, risk_band, drivers[0], score - previousScore),
+        headline: makeHeadline(item.name, risk_band, drivers[0], round(score - previousScore, 1)),
       };
     }).sort((a, b) => b.stress_score - a.stress_score);
 
@@ -207,19 +226,6 @@
       item.rank = index + 1;
     });
     return ranked;
-  }
-
-  function scoreForPeriod(row, item, hhi, hhiValues) {
-    let stress = 50;
-    stress += (row.unemployment_rate - 4) * 5;
-    stress -= row.payroll_growth_yoy * 2.2;
-    stress -= row.real_wage_growth_yoy * 1.6;
-    stress -= row.establishment_growth_yoy * 2.0;
-    stress -= row.hpi_growth_6m * 1.3;
-    stress += (row.rent_burden - 30) * 1.2;
-    stress += pctRank(hhiValues, hhi) * 0.08;
-    stress += item.risk_bias * 0.25;
-    return clamp(stress, 0, 100);
   }
 
   function buildDrivers(pillars, latest, unempTrend, topIndustry) {
@@ -248,41 +254,14 @@
   }
 
   function makeHeadline(name, band, driverItem, change3m) {
-    const direction = change3m > 4 ? "rising" : change3m < -4 ? "easing" : "steady";
+    const direction = change3m > 2 ? "rising" : change3m < -2 ? "easing" : "steady";
     if (band === "high") {
-      return `${name} is in the high-stress tier with ${driverItem.pillar} as the main driver; risk is ${direction} over 3 months.`;
+      return `${name} is in the high-stress tier with ${driverItem.pillar} as the main driver. Risk is ${direction} over 3 months.`;
     }
     if (band === "watch") {
-      return `${name} is on watch, led by ${driverItem.pillar} pressure; risk is ${direction} over 3 months.`;
+      return `${name} is on watch, led by ${driverItem.pillar} pressure. Risk is ${direction} over 3 months.`;
     }
-    return `${name} remains relatively stable, though ${driverItem.pillar} is the highest-pressure pillar.`;
-  }
-
-  function buildTimeseries(rawSeries, latestAreas) {
-    const areaById = Object.fromEntries(AREAS.map((item) => [item.area_id, item]));
-    const latestById = Object.fromEntries(latestAreas.map((item) => [item.area_id, item]));
-    const hhiValues = AREAS.map((item) => weightedHhi(item.industry));
-
-    return Object.fromEntries(Object.entries(rawSeries).map(([areaId, rows]) => {
-      const item = areaById[areaId];
-      const hhi = weightedHhi(item.industry);
-      const scoredRows = rows.map((row) => ({
-        month: row.month,
-        stress_score: round(scoreForPeriod(row, item, hhi, hhiValues), 1),
-        unemployment_rate: row.unemployment_rate,
-        payroll_growth_yoy: row.payroll_growth_yoy,
-      }));
-      const finalScore = latestById[areaId].stress_score;
-      const delta = finalScore - scoredRows[scoredRows.length - 1].stress_score;
-      scoredRows[scoredRows.length - 1].stress_score = finalScore;
-      if (Math.abs(delta) > 0.1) {
-        const start = Math.max(0, scoredRows.length - 6);
-        for (let index = start; index < scoredRows.length - 1; index += 1) {
-          scoredRows[index].stress_score = round(scoredRows[index].stress_score + delta * (index - start) / 6, 1);
-        }
-      }
-      return [areaId, scoredRows];
-    }));
+    return `${name} is in the stable tier. The highest score is in ${driverItem.pillar}.`;
   }
 
   function buildBacktest() {
@@ -308,8 +287,9 @@
   }
 
   function pctRank(values, value) {
-    const below = values.filter((item) => item <= value).length;
-    return 100 * (below - 0.5) / values.length;
+    const below = values.filter((item) => item < value).length;
+    const tied = values.filter((item) => item === value).length;
+    return 100 * (below + tied / 2) / values.length;
   }
 
   function slope(values) {
@@ -351,7 +331,7 @@
 
   function round(value, digits) {
     const factor = 10 ** digits;
-    const rounded = Math.round((value + Number.EPSILON) * factor) / factor;
+    const rounded = Math.round(value * factor + 1e-10) / factor;
     return Object.is(rounded, -0) ? 0 : rounded;
   }
 

@@ -4,23 +4,35 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Roadmap | Local Economic Stress Radar</title>
-    <link rel="stylesheet" href="src/styles.css?v=5" />
+    <link rel="icon" href="src/mark.svg" type="image/svg+xml">
+    <meta name="description" content="Explore simulated economic pressure and momentum across 15 U.S. metros and five counties. Inspect the calculations behind each score.">
+    <meta property="og:title" content="Economic Stress Radar">
+    <meta property="og:description" content="Compare local stress levels with three-month changes across 20 simulated economies.">
+    <meta property="og:image" content="https://rohanvasireddy.github.io/econ-stress-radar/docs/preview.png">
+    <link rel="stylesheet" href="src/styles.css?v=6" />
     <script src="data/stress_data.js" defer></script>
-    <script src="src/app.js?v=5" defer></script>
+    <script src="src/app.js?v=6" defer></script>
   </head>
   <body data-page="roadmap">
+    <a class="skip" href="#main">Skip to content</a>
     <header class="app-header">
       <a class="brand" href="index.html" aria-label="Local Economic Stress Radar home">
-        <span class="brand-mark" aria-hidden="true">LESR</span>
+        <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true" fill="none">
+          <circle cx="20" cy="20" r="18" stroke="#71dec8" stroke-width="2"/>
+          <circle cx="20" cy="20" r="11" stroke="#71dec8" stroke-opacity=".6" stroke-width="1.5"/>
+          <path d="M20 20V2A18 18 0 0 1 36 12Z" fill="#71dec8" opacity=".3"/>
+          <path d="m20 20 16-8" stroke="#71dec8" stroke-width="2"/>
+          <circle cx="20" cy="20" r="3" fill="white"/>
+          <circle cx="13" cy="28" r="2.6" fill="#71dec8"/>
+        </svg>
         <span>
           <span class="brand-title">Economic Stress Radar</span>
-          <span class="brand-subtitle">Prototype v0.5</span>
         </span>
       </a>
 
       <nav class="top-nav" aria-label="Primary">
-        <a href="index.html" data-nav="radar">Radar</a>
-        <a href="area.html" data-nav="area">Area Detail</a>
+        <a href="index.html" data-nav="radar">Overview</a>
+        <a href="area.html" data-nav="area">Areas</a>
         <a href="validation.html" data-nav="validation">Validation</a>
         <a href="sources.html" data-nav="sources">Sources</a>
         <a href="roadmap.html" data-nav="roadmap">Roadmap</a>
@@ -28,43 +40,25 @@
 
       <div class="meta-chips" aria-label="Dataset status">
         <span data-latest-month>Latest month</span>
-        <span data-data-mode>Demo data</span>
+        <span data-data-mode>Simulated data</span>
       </div>
     </header>
 
-    <main class="page-shell narrow">
+    <main id="main" class="page-shell narrow">
       <section class="page-title">
         <div>
-          <p class="eyebrow">Build next</p>
-          <h1>Turn the prototype into a real econ data product.</h1>
+          <p class="eyebrow">Research plan</p>
+          <h1>From simulation to field testing</h1>
         </div>
         <p>
-          The next work should reduce data risk before adding more modeling or AI surface area.
+          Test the scoring method on historical releases, then review its usefulness with regional analysts.
         </p>
-      </section>
-
-      <section class="decision-deck">
-        <article class="decision-card decision-card-primary">
-          <span class="decision-kicker">Product thesis</span>
-          <strong>Trust the source, then trust the score.</strong>
-          <small>The best next version should feel boringly reliable before it feels intelligent.</small>
-        </article>
-        <article class="decision-card">
-          <span class="decision-kicker">Two-week win</span>
-          <strong>Real LAUS plus one credible backtest.</strong>
-          <small>That turns this from a UI demo into a defensible econ-data project.</small>
-        </article>
-        <article class="decision-card">
-          <span class="decision-kicker">Avoid</span>
-          <strong>Adding AI briefs too early.</strong>
-          <small>Generated text should summarize trusted drivers, not hide weak data plumbing.</small>
-        </article>
       </section>
 
       <section class="roadmap-grid">
         <article class="panel roadmap-card">
           <span>01</span>
-          <h2>Real LAUS ingestion</h2>
+          <h2>Monthly labor data</h2>
           <p>Replace demo labor values with BLS LAUS county monthly unemployment, labor force, and employment data.</p>
         </article>
         <article class="panel roadmap-card">
@@ -89,14 +83,14 @@
         </article>
         <article class="panel roadmap-card">
           <span>06</span>
-          <h2>AI briefs later</h2>
+          <h2>Analyst summaries</h2>
           <p>Add generated narratives only after deterministic drivers and source provenance are trusted.</p>
         </article>
       </section>
 
       <section class="panel table-panel">
         <p class="eyebrow">Milestone plan</p>
-        <h2>What done should look like</h2>
+        <h2>Acceptance criteria</h2>
         <div class="data-table three-col">
           <div class="table-row table-head"><span>Phase</span><span>Output</span><span>Acceptance test</span></div>
           <div class="table-row"><span>Data foundation</span><span>LAUS and QCEW loaders with source metadata.</span><span>Rebuilds the demo contract from real public files.</span></div>
@@ -106,23 +100,7 @@
         </div>
       </section>
 
-      <section class="roadmap-grid">
-        <article class="panel roadmap-card">
-          <span>Owner loop</span>
-          <h2>Weekly operating rhythm</h2>
-          <p>Ship one source, one validation check, and one UI improvement each week until real users trust the signal.</p>
-        </article>
-        <article class="panel roadmap-card">
-          <span>Research loop</span>
-          <h2>Interview targets</h2>
-          <p>Regional economic development teams, workforce boards, bank credit analysts, and public-sector budget offices.</p>
-        </article>
-        <article class="panel roadmap-card">
-          <span>Product loop</span>
-          <h2>Premium wedge</h2>
-          <p>Paid value comes from alerts, exports, source confidence, and drilldowns, not generic macro commentary.</p>
-        </article>
-      </section>
     </main>
+    <footer>Economic Stress Radar <span>Rohan Vasireddy · Simulated data</span> <a href="sources.html">Data notes ↗</a></footer>
   </body>
 </html>

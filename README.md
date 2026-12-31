@@ -1,56 +1,54 @@
-# Local Economic Stress Radar
+# Economic Stress Radar
 
-A two-week prototype for ranking US metros and counties by emerging local economic stress.
+**[Explore the radar](https://rohanvasireddy.github.io/econ-stress-radar/)** · [Inspect a metro](https://rohanvasireddy.github.io/econ-stress-radar/area.html?area=cbsa_19820) · [See the scoring method](docs/data_dictionary.md) · [Review the validation plan](https://rohanvasireddy.github.io/econ-stress-radar/validation.html)
 
-The current build is intentionally narrow:
+Which local economy deserves a closer look first, the one under the most pressure or the one deteriorating fastest?
 
-- Transparent stress score across labor, income, business, housing, and concentration risk
-- CBSA-first dashboard with county drilldown
-- Radar diagnostics for risk mix, driver mix, deterioration, and screening tables
-- Area detail pages with peer comparisons, source trace, and analyst checks
-- Validation cockpit with lift chart, confusion matrix, leakage timeline, readiness gates, and audit matrix
-- Source provenance and roadmap pages with production-readiness detail
-- Decision-first cards and score dials that make each page's purpose obvious
-- Source and release metadata built into the data model
-- Deterministic demo data generated in-browser from the same seeded scoring logic
-- Static frontend served by any local HTTP server
+I built an interactive screening tool to compare those two questions across **15 metros and 5 counties**. All 1,040 observations are simulated. The place names are real, but the rankings describe a fictional scenario.
 
-## Run
+[![Economic Stress Radar. April 2026 simulated scores and three-month changes for Detroit, San Jose and Las Vegas.](docs/preview.png)](https://rohanvasireddy.github.io/econ-stress-radar/)
 
-```bash
-cd /Users/rohanvasireddy/Documents/Playground/econ-stress-radar
-python3 scripts/build_demo_data.py
+## Read the signal
+
+In the April 2026 simulation, [Detroit](https://rohanvasireddy.github.io/econ-stress-radar/area.html?area=cbsa_19820) ranks highest among metros at **79.9**. [Las Vegas](https://rohanvasireddy.github.io/econ-stress-radar/area.html?area=cbsa_29820) is below the high-stress threshold, yet its **6.3-point rise** is the fastest among metros. [San Jose](https://rohanvasireddy.github.io/econ-stress-radar/area.html?area=cbsa_41940) scores **76.7** while improving by 2.5 points.
+
+1. Select **Metros** and switch between **Score** and **3-month change** to see the priorities change.
+2. Open an area to compare its history, peer group and five underlying scores.
+3. Filter by risk band and download the results as a CSV for further review.
+
+## Inside the score
+
+| Component | Weight | What it captures |
+| --- | ---: | --- |
+| Labor | 30% | Unemployment, claims and payroll momentum |
+| Housing | 19% | Home price changes and rent burden |
+| Income | 18% | Real wage growth and migration pressure |
+| Business | 18% | Establishment growth and activity |
+| Concentration | 15% | Industry mix and exposure to the simulated shock |
+
+Each month uses the same 20-area comparison group. Filtering changes the view without changing the scores. The **watch** band starts at 55 and **high** starts at 70. The score is a relative measure on a 0–100 scale. It does not estimate the probability of a downturn.
+
+[Worked calculation](docs/data_dictionary.md) · [Source plan](https://rohanvasireddy.github.io/econ-stress-radar/sources.html) · [Roadmap](https://rohanvasireddy.github.io/econ-stress-radar/roadmap.html)
+
+## Reproduce the demo
+
+The dashboard uses local JavaScript and a fixed seed. No API key, server database or package installation is required. From the repository root, run the following command and open [the local dashboard](http://127.0.0.1:8061/).
+
+```sh
 python3 -m http.server 8061 --bind 127.0.0.1
 ```
 
-Then visit `http://127.0.0.1:8061/`. The app reads `data/stress_data.js`,
-which generates a deterministic demo panel in the browser. The Python script is
-kept as a reproducible offline generator if you want an expanded static JSON
-artifact instead.
+To compare the browser generator with the Python implementation, run these commands in a second terminal with Python 3 and Node.js available.
 
-## Project Layout
-
-```text
-data/stress_data.js          Compact deterministic demo data generator
-docs/data_dictionary.md      Data model and scoring notes
-scripts/build_demo_data.py   Reproducible demo data + scoring pipeline
-src/app.js                   Dashboard behavior
-src/styles.css               Dashboard styling
-index.html                   National radar page
-area.html                    Area detail page
-validation.html              Backtest and validation page
-sources.html                 Source provenance page
-roadmap.html                 Build roadmap page
+```sh
+python3 -B tests/verify_demo.py
+python3 scripts/build_demo_data.py
 ```
 
-## Next Real-Data Milestone
+The first command checks all 52 months, ranking, ties, weighted scores and whether future data change earlier results. The second writes an optional JSON export. The live dashboard reads [the browser generator](data/stress_data.js) directly.
 
-Replace the demo generator with ingestion jobs for:
+## Limits
 
-1. BLS LAUS monthly county labor data
-2. QCEW county industry employment and wages
-3. ACS 5-year static controls
-4. BEA CAINC annual income controls
-5. FRED national and state macro indicators
+The validation page illustrates a proposed backtest. Its example performance figures are placeholders. A real test needs dated source releases, a stable geographic crosswalk and outcomes measured after each scoring date. County and metro populations overlap and cannot be added together.
 
-Keep the output contract in `data/stress_data.js` stable so the dashboard does not need to change.
+**Rohan Vasireddy** · Independent project · Python and JavaScript

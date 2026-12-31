@@ -4,23 +4,35 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Local Economic Stress Radar</title>
-    <link rel="stylesheet" href="src/styles.css?v=5" />
+    <link rel="icon" href="src/mark.svg" type="image/svg+xml">
+    <meta name="description" content="Explore simulated economic pressure and momentum across 15 U.S. metros and five counties. Inspect the calculations behind each score.">
+    <meta property="og:title" content="Economic Stress Radar">
+    <meta property="og:description" content="Compare local stress levels with three-month changes across 20 simulated economies.">
+    <meta property="og:image" content="https://rohanvasireddy.github.io/econ-stress-radar/docs/preview.png">
+    <link rel="stylesheet" href="src/styles.css?v=6" />
     <script src="data/stress_data.js" defer></script>
-    <script src="src/app.js?v=5" defer></script>
+    <script src="src/app.js?v=6" defer></script>
   </head>
   <body data-page="radar">
+    <a class="skip" href="#main">Skip to content</a>
     <header class="app-header">
       <a class="brand" href="index.html" aria-label="Local Economic Stress Radar home">
-        <span class="brand-mark" aria-hidden="true">LESR</span>
+        <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true" fill="none">
+          <circle cx="20" cy="20" r="18" stroke="#71dec8" stroke-width="2"/>
+          <circle cx="20" cy="20" r="11" stroke="#71dec8" stroke-opacity=".6" stroke-width="1.5"/>
+          <path d="M20 20V2A18 18 0 0 1 36 12Z" fill="#71dec8" opacity=".3"/>
+          <path d="m20 20 16-8" stroke="#71dec8" stroke-width="2"/>
+          <circle cx="20" cy="20" r="3" fill="white"/>
+          <circle cx="13" cy="28" r="2.6" fill="#71dec8"/>
+        </svg>
         <span>
           <span class="brand-title">Economic Stress Radar</span>
-          <span class="brand-subtitle">Prototype v0.5</span>
         </span>
       </a>
 
       <nav class="top-nav" aria-label="Primary">
-        <a href="index.html" data-nav="radar">Radar</a>
-        <a href="area.html" data-nav="area">Area Detail</a>
+        <a href="index.html" data-nav="radar">Overview</a>
+        <a href="area.html" data-nav="area">Areas</a>
         <a href="validation.html" data-nav="validation">Validation</a>
         <a href="sources.html" data-nav="sources">Sources</a>
         <a href="roadmap.html" data-nav="roadmap">Roadmap</a>
@@ -28,34 +40,32 @@
 
       <div class="meta-chips" aria-label="Dataset status">
         <span data-latest-month>Latest month</span>
-        <span data-data-mode>Demo data</span>
+        <span data-data-mode>Simulated data</span>
       </div>
     </header>
 
-    <main class="page-shell">
+    <main id="main" class="page-shell">
       <section class="page-title">
         <div>
-          <p class="eyebrow">National radar</p>
-          <h1>Spot local economic fragility before it becomes obvious.</h1>
+          <p class="eyebrow">United States · Regional indicators</p>
+          <h1>Local economic stress</h1>
         </div>
         <p>
-          CBSA-first stress scoring with counties shown when signal quality is strong enough to inspect.
+          Compare 15 metros and 5 counties. Higher scores indicate greater pressure across five economic pillars in this simulation.
         </p>
       </section>
-
-      <section id="radarBrief" class="decision-deck" aria-label="Current operating brief"></section>
 
       <section class="control-bar" aria-label="Radar filters">
         <label>
           <span>Search</span>
-          <input id="searchInput" type="search" placeholder="Metro, county, or state" />
+          <input id="searchInput" type="search" placeholder="Metro, county or state code" />
         </label>
 
         <label>
           <span>Geography</span>
           <select id="levelFilter">
-            <option value="all">All</option>
-            <option value="cbsa">CBSAs</option>
+            <option value="all">All areas</option>
+            <option value="cbsa">Metros</option>
             <option value="county">Counties</option>
           </select>
         </label>
@@ -70,20 +80,23 @@
           </select>
         </label>
 
-        <div class="segmented" role="group" aria-label="Map metric">
-          <button class="metric-tab active" data-metric="stress_score" type="button">Score</button>
-          <button class="metric-tab" data-metric="change_3m" type="button">3 mo change</button>
-          <button class="metric-tab" data-metric="uncertainty" type="button">Uncertainty</button>
+        <div class="sort-picker">
+          <span>Rank areas by</span>
+          <div class="segmented" role="group" aria-label="Rank areas by">
+            <button class="metric-tab active" data-metric="stress_score" type="button">Score</button>
+            <button class="metric-tab" data-metric="change_3m" type="button">3-month change</button>
+            <button class="metric-tab" data-metric="uncertainty" type="button">Range width</button>
+          </div>
         </div>
       </section>
 
       <section class="metric-strip" aria-label="Summary metrics">
         <div class="metric-tile">
-          <span>High-risk places</span>
+          <span>High stress · ≥70</span>
           <strong id="highRiskCount">0</strong>
         </div>
         <div class="metric-tile">
-          <span>Rising over 3 mo</span>
+          <span>Up over 2 pts in 3 mo</span>
           <strong id="risingCount">0</strong>
         </div>
         <div class="metric-tile">
@@ -91,17 +104,17 @@
           <strong id="medianScore">0</strong>
         </div>
         <div class="metric-tile">
-          <span>Demo lead time</span>
-          <strong id="leadTime">0 mo</strong>
+          <span>Areas in view</span>
+          <strong id="areaCount">0</strong>
         </div>
       </section>
 
       <section class="radar-layout">
-        <section class="panel map-panel map-panel-wide" aria-label="National stress map">
+        <section class="panel map-panel map-panel-wide" aria-label="Stress and momentum plot">
           <div class="section-heading">
             <div>
-              <p class="eyebrow">National view</p>
-              <h2 id="mapTitle">Stress score</h2>
+              <p class="eyebrow">Stress score vs. 3-month change</p>
+              <h2 id="mapTitle">Regional comparison</h2>
             </div>
             <div class="legend">
               <span><i class="legend-dot low"></i>Stable</span>
@@ -110,7 +123,7 @@
             </div>
           </div>
           <div class="map-frame">
-            <svg id="stressMap" viewBox="0 0 100 80" role="img" aria-label="Prototype US economic stress map"></svg>
+            <svg id="stressMap" viewBox="0 0 640 322" role="group" aria-label="Stress scores by change in three months. Select an area to inspect its history."></svg>
           </div>
           <div id="mapNarrative" class="map-narrative"></div>
         </section>
@@ -118,10 +131,10 @@
         <section class="panel rank-panel" aria-label="Ranked areas">
           <div class="section-heading">
             <div>
-              <p class="eyebrow">Ranked movers</p>
-              <h2>Areas to watch</h2>
+              <p class="eyebrow" id="rankBy">Ranked by stress score</p>
+              <h2>Area rankings</h2>
             </div>
-            <span id="resultCount" class="count-pill">0</span>
+            <span id="resultCount" aria-live="polite" class="count-pill">0</span>
           </div>
           <div id="rankList" class="rank-list"></div>
         </section>
@@ -129,20 +142,20 @@
 
       <section class="insight-grid" aria-label="Radar diagnostics">
         <section class="panel">
-          <p class="eyebrow">Portfolio mix</p>
+          <p class="eyebrow">Coverage</p>
           <h2>Risk distribution</h2>
           <div id="riskMix" class="bar-list"></div>
         </section>
 
         <section class="panel">
           <p class="eyebrow">Signal drivers</p>
-          <h2>What is moving the score</h2>
+          <h2>Highest pillar by area</h2>
           <div id="driverMix" class="bar-list"></div>
         </section>
 
         <section class="panel">
           <p class="eyebrow">Momentum</p>
-          <h2>Fastest deterioration</h2>
+          <h2>Largest 3-month changes</h2>
           <div id="moverList" class="mini-list"></div>
         </section>
       </section>
@@ -151,11 +164,13 @@
         <div class="section-heading">
           <div>
             <p class="eyebrow">Screening table</p>
-            <h2>Top stress candidates</h2>
+            <h2>Area comparison</h2>
           </div>
+          <button class="download" id="download" type="button">Download CSV ↓</button>
         </div>
         <div id="regionalTable" class="data-table"></div>
       </section>
     </main>
+    <footer>Economic Stress Radar <span>Rohan Vasireddy · Simulated data</span> <a href="sources.html">Data notes ↗</a></footer>
   </body>
 </html>

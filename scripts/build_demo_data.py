@@ -1,23 +1,51 @@
 #!/usr/bin/env python3
-"""Generate deterministic demo data for the Local Economic Stress Radar.
-
-The goal is not to fake precision. It creates a stable, realistic-looking
-panel with the same shape the real ingestion pipeline should emit.
-"""
+"""Rebuild the browser's synthetic panel as an optional, standalone JSON export."""
 
 from __future__ import annotations
 
+import argparse
 import json
 import math
-import random
 from dataclasses import dataclass
-from datetime import date
 from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT = ROOT / "data" / "stress_data.js"
-RNG = random.Random(42)
+OUT = ROOT / "data" / "stress_data.json"
+
+
+class DemoNoise:
+    """Mulberry32 and paired Box–Muller draws, matching data/stress_data.js."""
+
+    def __init__(self, seed: int = 42) -> None:
+        self.state = seed
+        self.spare = None
+
+    def uniform(self) -> float:
+        mask = 0xFFFFFFFF
+        self.state = x = (self.state + 0x6D2B79F5) & mask
+        x = ((x ^ (x >> 15)) * (1 | x)) & mask
+        x ^= (x + (x ^ (x >> 7)) * (61 | x)) & mask
+        return (x ^ (x >> 14)) / 2**32
+
+    def normal(self, sd: float) -> float:
+        if self.spare is not None:
+            z, self.spare = self.spare, None
+            return sd * z
+        u = v = 0
+        while u == 0:
+            u = self.uniform()
+        while v == 0:
+            v = self.uniform()
+        radius, theta = math.sqrt(-2 * math.log(u)), 2 * math.pi * v
+        self.spare = radius * math.sin(theta)
+        return sd * radius * math.cos(theta)
+
+
+def quantize(value: float, digits: int) -> float:
+    """Use the browser's rounding convention at decimal half steps."""
+    factor = 10**digits
+    return math.floor(value * factor + 0.5 + 1e-10) / factor
 
 
 @dataclass(frozen=True)
@@ -103,6 +131,14 @@ SOURCES = [
         "release_date": "quarterly",
         "prototype_status": "optional housing pillar proxy",
     },
+    {
+        "id": "BEA_CA_INCOME",
+        "name": "BEA regional income",
+        "series": "County income and earnings context",
+        "source_url": "https://www.bea.gov/data/income-saving/personal-income-county-metro-and-other-areas",
+        "release_date": "annual",
+        "prototype_status": "planned income benchmark",
+    },
 ]
 
 
@@ -129,45 +165,45 @@ def clamp(value: float, lo: float, hi: float) -> float:
 def pct_rank(values: list[float], value: float) -> float:
     if not values:
         return 50.0
-    below = sum(1 for item in values if item <= value)
-    return 100.0 * (below - 0.5) / len(values)
+    below = sum(1 for item in values if item < value)
+    return 100.0 * (below + values.count(value) / 2) / len(values)
 
 
 def weighted_hhi(industry: dict[str, float]) -> float:
     return sum((share * 100) ** 2 for share in industry.values())
 
 
-def make_series(area: AreaSeed) -> list[dict[str, float | str]]:
+def make_series(area: AreaSeed, rng: DemoNoise) -> list[dict[str, float | str]]:
     series = []
     prev_est = 1000.0 + area.risk_bias * 1.2
     for idx, month in enumerate(MONTHS):
         cyc = math.sin(idx / 5.4 + area.x / 18.0) * 0.28
         late = max(0.0, (idx - 37) / 14.0)
         shock = late * area.shock / 10.0
-        noise = RNG.normalvariate(0, 0.08)
+        noise = rng.normal(0.08)
 
         unemployment = area.base_unemp + cyc + shock * 0.42 + noise
-        payroll_growth = 1.9 + area.base_wage * 0.22 - shock * 0.55 + RNG.normalvariate(0, 0.22)
-        wage_growth = area.base_wage + 1.5 - shock * 0.23 + RNG.normalvariate(0, 0.16)
-        hpi_growth = area.base_housing - shock * 0.30 + math.sin(idx / 7.0) * 0.35 + RNG.normalvariate(0, 0.18)
-        establishment_growth = 1.2 - shock * 0.28 + RNG.normalvariate(0, 0.18)
-        rent_burden = clamp(28 + area.risk_bias * 0.25 + shock * 0.55 + RNG.normalvariate(0, 0.55), 18, 48)
-        claims_proxy = clamp(100 + area.risk_bias * 1.5 + shock * 10 + RNG.normalvariate(0, 4), 70, 190)
-        migration_rate = clamp(0.5 - area.risk_bias * 0.015 - shock * 0.05 + RNG.normalvariate(0, 0.07), -2.0, 3.0)
+        payroll_growth = 1.9 + area.base_wage * 0.22 - shock * 0.55 + rng.normal(0.22)
+        wage_growth = area.base_wage + 1.5 - shock * 0.23 + rng.normal(0.16)
+        hpi_growth = area.base_housing - shock * 0.30 + math.sin(idx / 7.0) * 0.35 + rng.normal(0.18)
+        establishment_growth = 1.2 - shock * 0.28 + rng.normal(0.18)
+        rent_burden = clamp(28 + area.risk_bias * 0.25 + shock * 0.55 + rng.normal(0.55), 18, 48)
+        claims_proxy = clamp(100 + area.risk_bias * 1.5 + shock * 10 + rng.normal(4), 70, 190)
+        migration_rate = clamp(0.5 - area.risk_bias * 0.015 - shock * 0.05 + rng.normal(0.07), -2.0, 3.0)
 
         prev_est = max(800, prev_est * (1 + establishment_growth / 1200.0))
         series.append(
             {
                 "month": month,
-                "unemployment_rate": round(clamp(unemployment, 1.5, 12.5), 2),
-                "payroll_growth_yoy": round(payroll_growth, 2),
-                "real_wage_growth_yoy": round(wage_growth, 2),
-                "hpi_growth_6m": round(hpi_growth, 2),
-                "establishment_growth_yoy": round(establishment_growth, 2),
-                "rent_burden": round(rent_burden, 2),
-                "claims_index": round(claims_proxy, 1),
-                "net_migration_rate": round(migration_rate, 2),
-                "establishment_index": round(prev_est, 1),
+                "unemployment_rate": quantize(clamp(unemployment, 1.5, 12.5), 2),
+                "payroll_growth_yoy": quantize(payroll_growth, 2),
+                "real_wage_growth_yoy": quantize(wage_growth, 2),
+                "hpi_growth_6m": quantize(hpi_growth, 2),
+                "establishment_growth_yoy": quantize(establishment_growth, 2),
+                "rent_burden": quantize(rent_burden, 2),
+                "claims_index": quantize(claims_proxy, 1),
+                "net_migration_rate": quantize(migration_rate, 2),
+                "establishment_index": quantize(prev_est, 1),
             }
         )
     return series
@@ -185,9 +221,9 @@ def slope(last: list[float]) -> float:
     return sum((i - x_bar) * (y - y_bar) for i, y in enumerate(last)) / denom
 
 
-def score_areas(raw: dict[str, list[dict[str, float | str]]]) -> list[dict[str, object]]:
-    latest_rows = {area.area_id: raw[area.area_id][-1] for area in AREAS}
-    six_months = {area.area_id: raw[area.area_id][-6:] for area in AREAS}
+def score_areas(raw, history, month_index: int) -> list[dict[str, object]]:
+    latest_rows = {area.area_id: raw[area.area_id][month_index] for area in AREAS}
+    six_months = {area.area_id: raw[area.area_id][max(0, month_index - 5):month_index + 1] for area in AREAS}
 
     unemp_values = [float(row["unemployment_rate"]) for row in latest_rows.values()]
     claims_values = [float(row["claims_index"]) for row in latest_rows.values()]
@@ -224,21 +260,22 @@ def score_areas(raw: dict[str, list[dict[str, float | str]]]) -> list[dict[str, 
         concentration = pct_rank(hhi_values, hhi) * 0.70 + clamp(45 + area.shock * 1.2, 0, 100) * 0.30
 
         pillars = {
-            "labor": round(labor, 1),
-            "income": round(income, 1),
-            "business": round(business_score, 1),
-            "housing": round(housing, 1),
-            "concentration": round(concentration, 1),
+            "labor": quantize(labor, 1),
+            "income": quantize(income, 1),
+            "business": quantize(business_score, 1),
+            "housing": quantize(housing, 1),
+            "concentration": quantize(concentration, 1),
         }
-        score = (
+        score = quantize(
             pillars["labor"] * 0.30
             + pillars["income"] * 0.18
             + pillars["business"] * 0.18
             + pillars["housing"] * 0.19
-            + pillars["concentration"] * 0.15
+            + pillars["concentration"] * 0.15, 1
         )
         uncertainty = clamp(8 + (400000 / max(area.population, 200000)) + abs(unemp_trend) * 2.3, 5, 24)
-        change_3m = score - score_for_period(raw[area.area_id][-4], area, hhi, hhi_values)
+        previous = history[area.area_id][-3]["stress_score"] if month_index >= 3 else score
+        change_3m = quantize(score - previous, 1)
         top_industry = max(area.industry.items(), key=lambda pair: pair[1])
         drivers = build_drivers(pillars, latest, unemp_trend, top_industry)
 
@@ -255,10 +292,10 @@ def score_areas(raw: dict[str, list[dict[str, float | str]]]) -> list[dict[str, 
                 "peer_group": area.peer_group,
                 "x": area.x,
                 "y": area.y,
-                "stress_score": round(score, 1),
-                "score_low": round(max(0, score - uncertainty), 1),
-                "score_high": round(min(100, score + uncertainty), 1),
-                "change_3m": round(change_3m, 1),
+                "stress_score": quantize(score, 1),
+                "score_low": quantize(max(0, score - uncertainty), 1),
+                "score_high": quantize(min(100, score + uncertainty), 1),
+                "change_3m": quantize(change_3m, 1),
                 "risk_band": risk_band,
                 "signal_quality": signal_quality,
                 "pillars": pillars,
@@ -276,19 +313,6 @@ def score_areas(raw: dict[str, list[dict[str, float | str]]]) -> list[dict[str, 
     return ranked
 
 
-def score_for_period(row: dict[str, float | str], area: AreaSeed, hhi: float, hhi_values: list[float]) -> float:
-    stress = 50
-    stress += (float(row["unemployment_rate"]) - 4.0) * 5.0
-    stress -= float(row["payroll_growth_yoy"]) * 2.2
-    stress -= float(row["real_wage_growth_yoy"]) * 1.6
-    stress -= float(row["establishment_growth_yoy"]) * 2.0
-    stress -= float(row["hpi_growth_6m"]) * 1.3
-    stress += (float(row["rent_burden"]) - 30) * 1.2
-    stress += pct_rank(hhi_values, hhi) * 0.08
-    stress += area.risk_bias * 0.25
-    return clamp(stress, 0, 100)
-
-
 def build_drivers(
     pillars: dict[str, float],
     latest: dict[str, float | str],
@@ -299,60 +323,33 @@ def build_drivers(
     out = []
     for key, value in ranked_pillars[:3]:
         if key == "labor":
-            label = f"Labor stress: unemployment {latest['unemployment_rate']}%, six-month trend {unemp_trend:+.1f} pts"
+            trend = quantize(unemp_trend, 1)
+            trend_txt = f"+{trend:.1f}" if trend > 0 else f"{trend:.1f}"
+            label = f"Labor stress: unemployment {latest['unemployment_rate']:g}%, six-month trend {trend_txt} pts"
             source = "BLS_LAUS"
         elif key == "income":
-            label = f"Income pressure: real wage growth {latest['real_wage_growth_yoy']}%, migration {latest['net_migration_rate']}%"
+            label = f"Income pressure: real wage growth {latest['real_wage_growth_yoy']:g}%, migration {latest['net_migration_rate']:g}%"
             source = "BEA_CA_INCOME"
         elif key == "business":
-            label = f"Business dynamism: establishments {latest['establishment_growth_yoy']}% YoY"
+            label = f"Business dynamism: establishments {latest['establishment_growth_yoy']:g}% YoY"
             source = "BLS_QCEW"
         elif key == "housing":
-            label = f"Housing pressure: HPI {latest['hpi_growth_6m']}% over six months, rent burden {latest['rent_burden']}%"
+            label = f"Housing pressure: HPI {latest['hpi_growth_6m']:g}% over six months, rent burden {latest['rent_burden']:g}%"
             source = "FHFA_HPI"
         else:
             label = f"Concentration risk: {top_industry[0]} exposure is {top_industry[1] * 100:.0f}% of modeled employment"
             source = "BLS_QCEW"
-        out.append({"pillar": key, "score": round(value, 1), "label": label, "source": source})
+        out.append({"pillar": key, "score": quantize(value, 1), "label": label, "source": source})
     return out
 
 
 def make_headline(name: str, band: str, driver: dict[str, str | float], change_3m: float) -> str:
-    direction = "rising" if change_3m > 4 else "easing" if change_3m < -4 else "steady"
+    direction = "rising" if change_3m > 2 else "easing" if change_3m < -2 else "steady"
     if band == "high":
-        return f"{name} is in the high-stress tier with {driver['pillar']} as the main driver; risk is {direction} over 3 months."
+        return f"{name} is in the high-stress tier with {driver['pillar']} as the main driver. Risk is {direction} over 3 months."
     if band == "watch":
-        return f"{name} is on watch, led by {driver['pillar']} pressure; risk is {direction} over 3 months."
-    return f"{name} remains relatively stable, though {driver['pillar']} is the highest-pressure pillar."
-
-
-def build_timeseries(raw: dict[str, list[dict[str, float | str]]], latest: list[dict[str, object]]) -> dict[str, list[dict[str, float | str]]]:
-    by_id = {item["area_id"]: item for item in latest}
-    hhi_values = [weighted_hhi(area.industry) for area in AREAS]
-    area_by_id = {area.area_id: area for area in AREAS}
-    out = {}
-    for area_id, rows in raw.items():
-        area = area_by_id[area_id]
-        hhi = weighted_hhi(area.industry)
-        scored_rows = []
-        for row in rows:
-            score = score_for_period(row, area, hhi, hhi_values)
-            scored_rows.append(
-                {
-                    "month": row["month"],
-                    "stress_score": round(score, 1),
-                    "unemployment_rate": row["unemployment_rate"],
-                    "payroll_growth_yoy": row["payroll_growth_yoy"],
-                }
-            )
-        final_score = float(by_id[area_id]["stress_score"])
-        delta = final_score - scored_rows[-1]["stress_score"]
-        scored_rows[-1]["stress_score"] = final_score
-        if abs(delta) > 0.1:
-            for idx in range(max(0, len(scored_rows) - 6), len(scored_rows) - 1):
-                scored_rows[idx]["stress_score"] = round(float(scored_rows[idx]["stress_score"]) + delta * (idx - (len(scored_rows) - 6)) / 6, 1)
-        out[area_id] = scored_rows
-    return out
+        return f"{name} is on watch, led by {driver['pillar']} pressure. Risk is {direction} over 3 months."
+    return f"{name} is in the stable tier. The highest score is in {driver['pillar']}."
 
 
 def build_backtest() -> dict[str, object]:
@@ -373,17 +370,26 @@ def build_backtest() -> dict[str, object]:
     }
 
 
-def main() -> None:
-    raw = {area.area_id: make_series(area) for area in AREAS}
-    latest = score_areas(raw)
-    timeseries = build_timeseries(raw, latest)
-    payload = {
+def build_payload() -> dict:
+    rng = DemoNoise()
+    raw = {area.area_id: make_series(area, rng) for area in AREAS}
+    timeseries = {area.area_id: [] for area in AREAS}
+    for month_index, month in enumerate(MONTHS):
+        latest = score_areas(raw, timeseries, month_index)
+        for area in latest:
+            timeseries[area["area_id"]].append({
+                "month": month,
+                "stress_score": area["stress_score"],
+                "unemployment_rate": area["latest"]["unemployment_rate"],
+                "payroll_growth_yoy": area["latest"]["payroll_growth_yoy"],
+            })
+    return {
         "meta": {
             "product": "Local Economic Stress Radar",
-            "generated_at": date.today().isoformat(),
+            "generated_at": "2026-05-10",
             "latest_month": LATEST_MONTH,
             "mode": "deterministic demo data",
-            "scoring_version": "stress-score-v0.1",
+            "scoring_version": "stress-score-v0.2",
             "sources": SOURCES,
         },
         "areas": latest,
@@ -391,10 +397,17 @@ def main() -> None:
         "backtest": build_backtest(),
     }
 
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text("window.STRESS_DATA = " + json.dumps(payload, indent=2) + ";\n", encoding="utf-8")
-    print(f"Wrote {OUT}")
-    print(f"Areas: {len(latest)}")
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path, default=OUT, help="Path for the JSON export")
+    out = parser.parse_args().output.resolve()
+    if out.suffix.lower() != ".json":
+        parser.error("Choose a .json file for the export.")
+    payload = build_payload()
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(payload, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+    print(f"Wrote {len(payload['areas'])} areas × {len(MONTHS)} months to {out}")
 
 
 if __name__ == "__main__":
