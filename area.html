@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Area Detail | Local Economic Stress Radar</title>
+    <link rel="icon" href="src/mark.svg" type="image/svg+xml">
+    <meta name="description" content="Explore simulated economic pressure and momentum across 15 U.S. metros and five counties. Inspect the calculations behind each score.">
+    <meta property="og:title" content="Economic Stress Radar">
+    <meta property="og:description" content="Compare local stress levels with three-month changes across 20 simulated economies.">
+    <meta property="og:image" content="https://rohanvasireddy.github.io/econ-stress-radar/docs/preview.png">
+    <link rel="stylesheet" href="src/styles.css?v=6" />
+    <script src="data/stress_data.js" defer></script>
+    <script src="src/app.js?v=6" defer></script>
+  </head>
+  <body data-page="area">
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="app-header">
+      <a class="brand" href="index.html" aria-label="Local Economic Stress Radar home">
+        <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true" fill="none">
+          <circle cx="20" cy="20" r="18" stroke="#71dec8" stroke-width="2"/>
+          <circle cx="20" cy="20" r="11" stroke="#71dec8" stroke-opacity=".6" stroke-width="1.5"/>
+          <path d="M20 20V2A18 18 0 0 1 36 12Z" fill="#71dec8" opacity=".3"/>
+          <path d="m20 20 16-8" stroke="#71dec8" stroke-width="2"/>
+          <circle cx="20" cy="20" r="3" fill="white"/>
+          <circle cx="13" cy="28" r="2.6" fill="#71dec8"/>
+        </svg>
+        <span>
+          <span class="brand-title">Economic Stress Radar</span>
+        </span>
+      </a>
+
+      <nav class="top-nav" aria-label="Primary">
+        <a href="index.html" data-nav="radar">Overview</a>
+        <a href="area.html" data-nav="area">Areas</a>
+        <a href="validation.html" data-nav="validation">Validation</a>
+        <a href="sources.html" data-nav="sources">Sources</a>
+        <a href="roadmap.html" data-nav="roadmap">Roadmap</a>
+      </nav>
+
+      <div class="meta-chips" aria-label="Dataset status">
+        <span data-latest-month>Latest month</span>
+        <span data-data-mode>Simulated data</span>
+      </div>
+    </header>
+
+    <main id="main" class="page-shell">
+      <section class="page-title compact">
+        <div>
+          <p class="eyebrow">Area detail</p>
+          <h1 id="areaPageTitle">Selected local economy</h1>
+        </div>
+        <p id="areaPageSubtitle">Labor, housing, business, income, and industry concentration signals.</p>
+      </section>
+
+
+      <section class="area-layout">
+        <aside class="panel rank-panel area-selector" aria-label="Choose area">
+          <div class="side-controls">
+            <label>
+              <span>Search</span>
+              <input id="searchInput" type="search" placeholder="Metro, county or state code" />
+            </label>
+            <label>
+              <span>Geography</span>
+              <select id="levelFilter">
+                <option value="all">All areas</option>
+                <option value="cbsa">Metros</option>
+                <option value="county">Counties</option>
+              </select>
+            </label>
+            <label>
+              <span>Risk band</span>
+              <select id="riskFilter">
+                <option value="all">All bands</option>
+                <option value="high">High</option>
+                <option value="watch">Watch</option>
+                <option value="stable">Stable</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="section-heading tight">
+            <div>
+              <p class="eyebrow">Ranked by stress score</p>
+              <h2>Choose an area</h2>
+            </div>
+            <span id="resultCount" aria-live="polite" class="count-pill">0</span>
+          </div>
+          <div id="rankList" class="rank-list"></div>
+        </aside>
+
+        <section class="panel detail-panel detail-panel-large" aria-label="Selected area detail">
+          <div id="detailContent"></div>
+        </section>
+      </section>
+    </main>
+    <footer>Economic Stress Radar <span>Rohan Vasireddy · Simulated data</span> <a href="sources.html">Data notes ↗</a></footer>
+  </body>
+</html>
